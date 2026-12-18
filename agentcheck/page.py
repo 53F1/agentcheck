@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import html
+import json
 
 from .config import Settings
+from .english import SERVER, translate
 
 EMAIL = "hola.agentcheck@gmail.com"
 X_USER = "HiTzBat"
@@ -31,6 +33,8 @@ PAGE = """<!doctype html>
 <meta name="description" content="Pon la dirección de tu agente o tu API y mira qué funciona y qué falla. Gratis y sin registro.">
 <meta name="theme-color" content="#e8eef5">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="es" href="@@URL@@/?lang=es">
+<link rel="alternate" hreflang="en" href="@@URL@@/?lang=en">
 <style>
 :root{--bg:#e8eef5;--paper:#fff;--ink:#2b3a52;--soft:#56657c;--line:#cbd7e5;--blue:#3f649c;
 --g:#2d7358;--o:#8a5a1c;--r:#b83642;
@@ -117,14 +121,14 @@ code{font-family:var(--mono);font-size:.85em}
 pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--ink)}
 
 @media(max-width:58rem){#field{-webkit-mask:radial-gradient(circle at 50% 62%,#000 12rem,#0005 24rem);mask:radial-gradient(circle at 50% 62%,#000 12rem,#0005 24rem)}.hero{grid-template-columns:minmax(0,1fr);padding-bottom:4rem}.tech{grid-template-columns:1fr}}
-@media(max-width:40rem){nav{gap:1.1rem;font-size:1.0625rem}nav .logo{font-size:1.125rem}form{flex-direction:column}.why{grid-template-columns:1fr;gap:1.5rem}.tests{column-gap:1rem}}
+@media(max-width:40rem){nav{gap:.85rem;font-size:1rem}nav .logo{font-size:1.0625rem;gap:.45rem}form{flex-direction:column}.why{grid-template-columns:1fr;gap:1.5rem}.tests{column-gap:1rem}.test .pts{display:block;margin:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="field" aria-hidden="true"></canvas>
 <header class="w">
-<nav><a class="logo" href="/">@@LOGO@@AgentCheck</a><a href="#datos">Datos</a><a href="/docs">API</a><a href="#contacto">Contacto</a></nav>
+<nav><a class="logo" href="/?lang=@@LANG@@">@@LOGO@@AgentCheck</a><a href="#datos">Datos</a><a href="/docs">API</a><a href="#contacto">Contacto</a>@@SWITCH@@</nav>
 </header>
 <main>
 <div class="w hero">
@@ -180,6 +184,12 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
 const $ = id => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ms = n => n < 1000 ? Math.round(n) + " ms" : (n / 1000).toFixed(1).replace(".", ",") + " s";
+// Traduce los mensajes del servidor, que pueden llevar un detalle detrás de ": ".
+const server = @@SERVER@@;
+const tr = text => {
+  const [head, ...rest] = text.split(": ");
+  return server[text] || [server[head] || head, ...rest].join(": ");
+};
 const tests = {conn: 40, http: 30, tls: 20, speed: 10}, texts = {};
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const IDLE = rgb("#a3b8d3"), BUSY = rgb("#34568c"), LOST = rgb("#cf4450");
@@ -334,9 +344,9 @@ function say(title, note) { $("title").textContent = title; $("when").textConten
 function grade(r) {
   const s = r.http_status, t = r.tls, days = t && t.days_left;
   return {
-    conn: [r.reachable ? 40 : 0, r.reachable ? "Conecta en " + ms(r.tcp_ms) : r.error],
+    conn: [r.reachable ? 40 : 0, r.reachable ? "Conecta en " + ms(r.tcp_ms) : tr(r.error)],
     http: [s === null || s >= 500 ? 0 : s < 400 ? 30 : 10,
-      s === null ? (r.reachable && r.error ? r.error : "Sin respuesta")
+      s === null ? (r.reachable && r.error ? tr(r.error) : "Sin respuesta")
       : s < 300 ? "Todo correcto (" + s + ")" : s < 400 ? "Redirige a otra dirección (" + s + ")"
       : s === 404 ? "Esa página no existe (404)" : s < 500 ? "Rechaza la visita (" + s + ")" : "Error del servidor (" + s + ")"],
     tls: [!t || !t.valid ? 0 : days >= 14 ? 20 : 10,
@@ -402,7 +412,7 @@ async function inspect(url) {
     if (res.ok) report = data;
     else problem = res.status === 402 ? "Esta inspección es de pago: pídela desde la API con un cliente x402."
       : res.status === 429 ? "Demasiadas seguidas. Espera un minuto y repite."
-      : typeof data.detail === "string" ? data.detail : "Revisa la dirección y repite.";
+      : typeof data.detail === "string" ? tr(data.detail) : "Revisa la dirección y repite.";
   } catch { problem = "No hay conexión con AgentCheck. Repite en un momento."; }
   mode = "idle";
   if (report) {
@@ -458,24 +468,33 @@ $("copy").addEventListener("click", async () => {
 """
 
 
-def _identity(settings: Settings) -> str:
+def _identity(settings: Settings, english: bool) -> str:
     if settings.agent_id is None or not settings.agent_registry:
-        return "AgentCheck publica su archivo de registro con el formato del estándar ERC-8004."
+        return ("AgentCheck publishes its registration file in the ERC-8004 format." if english
+                else "AgentCheck publica su archivo de registro con el formato del estándar ERC-8004.")
     _, chain, contract = settings.agent_registry.split(":")
-    name = f"agente {settings.agent_id}"
+    name = f"{'agent' if english else 'agente'} {settings.agent_id}"
     if chain in EXPLORERS:
         link = f"https://{EXPLORERS[chain]}/nft/{contract}/{settings.agent_id}"
         name = f'<a href="{html.escape(link)}">{name}</a>'
-    testnet = ", en una red de pruebas" if chain in ("11155111", "84532") else ""
-    return f"AgentCheck también está registrado: es el {name} de ERC-8004{testnet}."
+    testnet = chain in ("11155111", "84532")
+    if english:
+        return f"AgentCheck is registered too: it's ERC-8004 {name}{', on a test network' if testnet else ''}."
+    return f"AgentCheck también está registrado: es el {name} de ERC-8004{', en una red de pruebas' if testnet else ''}."
 
 
-def render(settings: Settings, logo: str) -> str:
-    price = f"{settings.price} por inspección, con x402." if settings.x402_enabled else "Gratis y sin registro."
-    page = PAGE.replace("@@@X_USER@@", "@" + X_USER)
+def render(settings: Settings, logo: str, english: bool = False) -> str:
+    if english:
+        price = f"{settings.price} per inspection, with x402." if settings.x402_enabled else "Free, no sign-up."
+        switch = '<a href="/?lang=es" hreflang="es" lang="es" aria-label="ES, versión en español">ES</a>'
+    else:
+        price = f"{settings.price} por inspección, con x402." if settings.x402_enabled else "Gratis y sin registro."
+        switch = '<a href="/?lang=en" hreflang="en" lang="en" aria-label="EN, English version">EN</a>'
+    page = (translate(PAGE) if english else PAGE).replace("@@@X_USER@@", "@" + X_USER)
     for key, value in {
         "LOGO": logo, "PRICE": html.escape(price), "URL": html.escape(settings.public_url),
-        "IDENTITY": _identity(settings), "EMAIL": EMAIL, "X_USER": X_USER, "SAMPLE": SAMPLE,
+        "IDENTITY": _identity(settings, english), "LANG": "en" if english else "es", "SWITCH": switch,
+        "SERVER": json.dumps(SERVER if english else {}, ensure_ascii=False), "EMAIL": EMAIL, "X_USER": X_USER, "SAMPLE": SAMPLE,
     }.items():
         page = page.replace(f"@@{key}@@", value)
     return page

@@ -11,7 +11,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import __version__, page, registration
+from . import __version__, english, page, registration
 from .checker import InvalidTarget, check
 from .config import Settings, load_settings
 
@@ -57,11 +57,13 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     app = FastAPI(title="AgentCheck", version=__version__)
     slots = threading.BoundedSemaphore(MAX_CONCURRENT_CHECKS)
     limiter = RateLimiter(settings.rate_limit_per_minute)
-    home_page = page.render(settings, LOGO)
+    home_pages = {"es": page.render(settings, LOGO), "en": page.render(settings, LOGO, english=True)}
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def home() -> str:
-        return home_page
+    def home(request: Request, lang: str = "") -> HTMLResponse:
+        if lang not in home_pages:
+            lang = "en" if english.prefers_english(request.headers.get("accept-language", "")) else "es"
+        return HTMLResponse(home_pages[lang], headers={"Vary": "Accept-Language", "Content-Language": lang})
 
     @app.get("/logo.svg", include_in_schema=False)
     def logo() -> Response:
