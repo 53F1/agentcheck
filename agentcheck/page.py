@@ -24,19 +24,8 @@ SAMPLE = (
     "008c0c3800000000000000000000000000000000000000000000000000000000000000400060000200000000000000000020"
 )
 
-PAGE = """<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AgentCheck: inspección de agentes y APIs</title>
-<meta name="description" content="Pon la dirección de tu agente o tu API y mira qué funciona y qué falla. Gratis y sin registro.">
-<meta name="theme-color" content="#e8eef5">
-<link rel="icon" href="/logo.svg" type="image/svg+xml">
-<link rel="alternate" hreflang="es" href="@@URL@@/?lang=es">
-<link rel="alternate" hreflang="en" href="@@URL@@/?lang=en">
-<style>
-:root{--bg:#e8eef5;--paper:#fff;--ink:#2b3a52;--soft:#56657c;--line:#cbd7e5;--blue:#3f649c;
+# Lo que comparten la portada y /docs.
+BASE_CSS = """:root{--bg:#e8eef5;--paper:#fff;--ink:#2b3a52;--soft:#56657c;--line:#cbd7e5;--blue:#3f649c;
 --g:#2d7358;--o:#8a5a1c;--r:#b83642;
 --sans:Seravek,"Gill Sans Nova",Ubuntu,Calibri,"DejaVu Sans",source-sans-pro,sans-serif;
 --mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,"Roboto Mono",monospace}
@@ -54,7 +43,21 @@ nav{display:flex;gap:1.75rem;align-items:center;padding-block:1.4rem}
 nav a{text-decoration:none;color:var(--soft)}
 nav a:hover{color:var(--ink);text-decoration:underline}
 nav .logo{margin-right:auto;color:var(--ink);font-weight:600;font-size:1.25rem;display:flex;gap:.6rem;align-items:center}
-nav svg{width:2.1rem;height:2.1rem}
+nav svg{width:2.1rem;height:2.1rem}"""
+
+PAGE = """<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentCheck: inspección de agentes y APIs</title>
+<meta name="description" content="Pon la dirección de tu agente o tu API y mira qué funciona y qué falla. Gratis y sin registro.">
+<meta name="theme-color" content="#e8eef5">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="es" href="@@URL@@/?lang=es">
+<link rel="alternate" hreflang="en" href="@@URL@@/?lang=en">
+<style>
+@@BASE@@
 
 .hero{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,28rem);gap:clamp(2.5rem,7vw,6.5rem);padding-block:clamp(1.5rem,5vw,4rem) 5rem}
 h1{font-size:clamp(2.5rem,5vw,3.75rem)}
@@ -128,7 +131,7 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
 <body>
 <canvas id="field" aria-hidden="true"></canvas>
 <header class="w">
-<nav><a class="logo" href="/?lang=@@LANG@@">@@LOGO@@AgentCheck</a><a href="#datos">Datos</a><a href="/docs">API</a><a href="#contacto">Contacto</a>@@SWITCH@@</nav>
+<nav><a class="logo" href="/?lang=@@LANG@@">@@LOGO@@AgentCheck</a><a href="#datos">Datos</a><a href="/docs?lang=@@LANG@@">API</a><a href="#contacto">Contacto</a>@@SWITCH@@</nav>
 </header>
 <main>
 <div class="w hero">
@@ -175,7 +178,7 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
 <pre tabindex="0">curl @@URL@@/v1/check \\
   -H "Content-Type: application/json" \\
   -d '{"url": "https://example.com/"}'</pre>
-<a href="/docs">Documentación de la API</a></div>
+<a href="/docs?lang=@@LANG@@">Documentación de la API</a></div>
 <div><p>@@IDENTITY@@</p><p><a href="/agent-registration.json">Archivo de registro</a></p><p><a href="https://github.com/53F1/agentcheck">Código en GitHub</a></p></div>
 </div>
 </div></section>
@@ -492,7 +495,7 @@ def render(settings: Settings, logo: str, english: bool = False) -> str:
         switch = '<a href="/?lang=en" hreflang="en" lang="en" aria-label="EN, English version">EN</a>'
     page = (translate(PAGE) if english else PAGE).replace("@@@X_USER@@", "@" + X_USER)
     for key, value in {
-        "LOGO": logo, "PRICE": html.escape(price), "URL": html.escape(settings.public_url),
+        "BASE": BASE_CSS, "LOGO": logo, "PRICE": html.escape(price), "URL": html.escape(settings.public_url),
         "IDENTITY": _identity(settings, english), "LANG": "en" if english else "es", "SWITCH": switch,
         "SERVER": json.dumps(SERVER if english else {}, ensure_ascii=False), "EMAIL": EMAIL, "X_USER": X_USER, "SAMPLE": SAMPLE,
     }.items():
