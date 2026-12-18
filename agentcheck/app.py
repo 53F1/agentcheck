@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import ipaddress
 import threading
 import time
@@ -12,16 +11,16 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from . import __version__, registration
+from . import __version__, page, registration
 from .checker import InvalidTarget, check
 from .config import Settings, load_settings
 
 MAX_BODY = 64 * 1024
 MAX_CONCURRENT_CHECKS = 10
 LOGO = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" '
-    'fill="#123c38"/><path d="M16 33l11 11 22-24" fill="none" stroke="#fff" stroke-width="6" '
-    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="12" fill="#3f649c"/>'
+    '<path fill="#fff" d="M7 32h10v10h-10zM17 42h10v10h-10zM27 32h10v10h-10zM37 22h10v10h-10zM47 12h10v10h-10z"/></svg>'
 )
 
 
@@ -58,21 +57,11 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     app = FastAPI(title="AgentCheck", version=__version__)
     slots = threading.BoundedSemaphore(MAX_CONCURRENT_CHECKS)
     limiter = RateLimiter(settings.rate_limit_per_minute)
+    home_page = page.render(settings, LOGO)
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def home() -> str:
-        price = f"{settings.price} por informe (x402)" if settings.x402_enabled else "Gratis en esta demo"
-        return (
-            '<!doctype html><html lang="es"><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width"><title>AgentCheck</title>'
-            "<style>body{font:16px/1.6 system-ui;max-width:42rem;margin:3rem auto;padding:0 1rem}"
-            "pre{background:#f0f3f2;padding:1rem;overflow:auto}</style>"
-            "<h1>AgentCheck</h1><p>Diagnóstico de endpoints para agentes y APIs: DNS, TCP, TLS, HTTP y "
-            f"latencia, con una nota de 0 a 100.</p><p><strong>{html.escape(price)}</strong></p>"
-            '<pre>POST /v1/check\n{"url": "https://example.com/"}</pre>'
-            '<p><a href="/docs">Probar la API</a> · '
-            '<a href="/agent-registration.json">Registro ERC-8004</a></p></html>'
-        )
+        return home_page
 
     @app.get("/logo.svg", include_in_schema=False)
     def logo() -> Response:

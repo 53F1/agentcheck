@@ -26,6 +26,11 @@ class Network:
 # Direcciones del README oficial (commit b9e466c). El Validation Registry no tiene
 # dirección oficial publicada, por eso no aparece aquí.
 NETWORKS = {
+    "sepolia": Network(
+        11155111, "https://ethereum-sepolia-rpc.publicnode.com",
+        "0x8004A818BFB912233c491871b3d84c89A494BD9e", "0x8004B663056A597Dffe9eCcC1965A193B7388713",
+        "https://sepolia.etherscan.io", True,
+    ),
     "base-sepolia": Network(
         84532, "https://sepolia.base.org",
         "0x8004A818BFB912233c491871b3d84c89A494BD9e", "0x8004B663056A597Dffe9eCcC1965A193B7388713",
