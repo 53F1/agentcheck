@@ -8,7 +8,12 @@ from typing import Any
 from .config import Settings
 
 TYPE = "https://eips.ethereum.org/EIPS/eip-8004#registration-v1"
-REGISTRY_RE = re.compile(r"^eip155:[1-9]\d*:0x[0-9a-fA-F]{40}$")
+# namespace:cadena:contrato. Las redes que no son EVM (Solana...) siguen el formato general CAIP-10.
+REGISTRY_RE = re.compile(
+    r"eip155:[1-9][0-9]*:0x[0-9a-fA-F]{40}"
+    r"|(?!eip155:)[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}:[-.%a-zA-Z0-9]{1,128}"
+)
+VERSIONED = ("MCP", "A2A", "OASF")  # protocolos para los que el estándar recomienda indicar version
 
 
 def build(settings: Settings) -> dict[str, Any]:
@@ -20,9 +25,9 @@ def build(settings: Settings) -> dict[str, Any]:
         "type": TYPE,
         "name": "AgentCheck",
         "description": (
-            "Comprueba la disponibilidad de un endpoint HTTP(S): DNS, TCP, certificado TLS, "
-            "estado HTTP y latencia. POST /v1/check con {\"url\": \"https://...\"} devuelve un "
-            "informe JSON con una nota de 0 a 100."
+            "Checks whether an HTTP(S) endpoint is working: DNS, TCP, TLS certificate, HTTP status "
+            "and latency. POST /v1/check with {\"url\": \"https://...\"} returns a JSON report "
+            "with a score from 0 to 100."
         ),
         "image": f"{url}/logo.svg",
         "services": [
@@ -64,8 +69,11 @@ def validate(doc: Any) -> dict[str, list[str]]:
                 isinstance(item.get(k), str) and item[k] for k in ("name", "endpoint")
             ):
                 errors.append(f"services[{i}] necesita name y endpoint")
-            elif item["endpoint"].startswith("http://"):
+                continue
+            if item["endpoint"].startswith("http://"):
                 warnings.append(f"services[{i}] usa http:// sin cifrar")
+            if item["name"].upper() in VERSIONED and not item.get("version"):
+                warnings.append(f"services[{i}] no indica version: se recomienda en MCP, A2A y OASF")
 
     registrations = doc.get("registrations")
     if not isinstance(registrations, list):
@@ -79,10 +87,10 @@ def validate(doc: Any) -> dict[str, list[str]]:
                 and type(item.get("agentId")) is int
                 and item["agentId"] >= 0
                 and isinstance(item.get("agentRegistry"), str)
-                and REGISTRY_RE.match(item["agentRegistry"])
+                and REGISTRY_RE.fullmatch(item["agentRegistry"])
             )
             if not ok:
-                errors.append(f"registrations[{i}] necesita agentId y agentRegistry (eip155:cadena:0x...)")
+                errors.append(f"registrations[{i}] necesita agentId y agentRegistry (red:cadena:contrato, por ejemplo eip155:1:0x...)")
 
     trust = doc.get("supportedTrust", [])
     if not isinstance(trust, list) or not all(isinstance(t, str) for t in trust):
