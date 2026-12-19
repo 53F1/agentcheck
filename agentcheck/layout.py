@@ -84,6 +84,7 @@ HEAD = """<meta name="theme-color" content="#172130">
 <link rel="canonical" href="@@URL@@@@PATH@@?lang=@@LANG@@">
 <link rel="alternate" hreflang="es" href="@@URL@@@@PATH@@?lang=es">
 <link rel="alternate" hreflang="en" href="@@URL@@@@PATH@@?lang=en">
+<link rel="alternate" hreflang="x-default" href="@@URL@@@@PATH@@">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AgentCheck">
 <meta property="og:title" content="@@TITLE@@">

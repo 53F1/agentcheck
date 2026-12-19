@@ -71,20 +71,19 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     images = {"/card.png": layout.card(), "/apple-touch-icon.png": layout.icon()}
 
     def wants_english(request: Request) -> bool:
-        return english.api_in_english(request.headers.get("accept-language", ""))
+        return english.prefers_english(request.headers.get("accept-language", ""))
 
     def say(request: Request, text: str) -> str:
         return english.message(text) if wants_english(request) else text
 
-    def show(request: Request, name: str, lang: str = "", status: int = 200) -> HTMLResponse:
-        if lang not in ("es", "en"):
-            lang = "en" if english.prefers_english(request.headers.get("accept-language", "")) else "es"
-        return HTMLResponse(pages[name][lang], status, {"Vary": "Accept-Language", "Content-Language": lang})
+    def show(name: str, lang: str = "", status: int = 200) -> HTMLResponse:
+        lang = "es" if lang == "es" else "en"  # se entra en inglés; el español se elige en la cabecera
+        return HTMLResponse(pages[name][lang], status, {"Content-Language": lang})
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> Response:
         if exc.status_code == 404 and "text/html" in request.headers.get("accept", ""):
-            return show(request, "404", request.query_params.get("lang", ""), 404)
+            return show("404", request.query_params.get("lang", ""), 404)
         detail = {404: "No existe", 405: "Método no permitido"}.get(exc.status_code, exc.detail)
         return JSONResponse({"detail": say(request, detail)}, exc.status_code, exc.headers)
 
@@ -101,7 +100,7 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     @app.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/support", response_class=HTMLResponse, include_in_schema=False)
     def html_page(request: Request, lang: str = "") -> HTMLResponse:
-        return show(request, request.scope["route"].path, lang)
+        return show(request.scope["route"].path, lang)
 
     @app.get("/card.png", include_in_schema=False)
     @app.get("/apple-touch-icon.png", include_in_schema=False)

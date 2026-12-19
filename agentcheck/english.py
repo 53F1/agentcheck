@@ -157,7 +157,7 @@ def translate(page: str) -> str:
 
 
 def prefers_english(accept_language: str) -> bool:
-    """Español para quien lo prefiera antes que el inglés o no diga nada; inglés para el resto."""
+    """Idioma de los mensajes de la API: inglés salvo que pidan español antes."""
     best, choice = 0.0, None
     for item in accept_language.lower().split(","):
         match = re.fullmatch(r"\s*([a-z]{2,3})(?:-[a-z0-9-]+)?\s*(?:;\s*q=([01](?:\.\d{0,3})?)\s*)?", item)
@@ -165,9 +165,5 @@ def prefers_english(accept_language: str) -> bool:
             weight = float(match[2] or 1)
             if weight > best:
                 best, choice = weight, match[1]
-    return choice != "es" if accept_language.strip(" *") else False
+    return choice != "es"
 
-
-def api_in_english(accept_language: str) -> bool:
-    """La API habla inglés salvo que pidan español: los programas no suelen decir su idioma."""
-    return prefers_english(accept_language) or not accept_language.strip(" *")
