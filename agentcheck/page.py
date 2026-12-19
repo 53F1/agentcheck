@@ -69,6 +69,9 @@ body{position:relative}
 .test b{font-weight:600}
 .test .pts{color:var(--soft);margin-left:.4rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .test p{color:var(--soft);font-size:1rem;overflow-wrap:anywhere}
+.tip{margin-top:1.4rem;text-align:center;font-size:1rem;color:var(--soft)}
+.tip a{color:inherit}
+.tip a:hover{color:var(--ink)}
 .ok{color:var(--g)}.warn{color:var(--o)}.bad{color:var(--r)}
 [hidden]{display:none!important}
 
@@ -134,6 +137,7 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
 <div class="test" id="tls" style="--c:var(--c3)"><b>Certificado</b><span class="pts">20</span><p>¿Es válido y no caduca ya?</p></div>
 <div class="test" id="speed" style="--c:var(--c4)"><b>Velocidad</b><span class="pts">10</span><p>¿Tarda menos de un segundo?</p></div>
 </div>
+<p class="tip">[[¿Te ha servido? Puedes <a href="/support?lang=es">apoyar el proyecto</a>.||Was this useful? You can <a href="/support?lang=en">support the project</a>.]]</p>
 </div>
 </div>
 
@@ -232,7 +236,7 @@ const wave = (now, color, force) => waves.push({now, color, force});
 let lanes = [], lanesAt = -1e9;
 function measure(home) {
   lanes = [];
-  for (const item of document.querySelectorAll("nav a, nav button, h1, .lead, .try, .name h2, #when, .test b, .test .pts, .test p")) {
+  for (const item of document.querySelectorAll("nav a, nav button, h1, .lead, .try, .name h2, #when, .test b, .test .pts, .test p, .tip")) {
     const range = document.createRange();
     range.selectNodeContents(item);
     for (const r of range.getClientRects())
