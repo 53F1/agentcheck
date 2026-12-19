@@ -9,11 +9,6 @@ import re
 
 TEXTS = [
     ('<html lang="es">', '<html lang="en">'),
-    ("AgentCheck: inspección de agentes y APIs", "AgentCheck: inspection for agents and APIs"),
-    ("Pon la dirección de tu agente o tu API y mira qué funciona y qué falla. Gratis y sin registro.",
-     "Enter the address of your agent or API and see what works and what doesn't. Free, no sign-up."),
-    (">Datos</a>", ">Data</a>"),
-    (">Contacto</a>", ">Contact</a>"),
     ("¿Tu agente pasa la inspección?", "Would your agent pass inspection?"),
     ("Puede llevar días caído sin que nadie te avise. Pon su dirección y mira qué funciona, qué falla y qué nota saca.",
      "It could be down for days without anyone telling you. Enter its address to see what works, what fails and how it scores."),
@@ -63,8 +58,6 @@ TEXTS = [
     ("@@@X_USER@@ en X", "@@@X_USER@@ on X"),
     ("También puedes inspeccionar desde tu código:", "You can also run inspections from your code:"),
     ("Documentación de la API", "API documentation"),
-    ("Archivo de registro", "Registration file"),
-    ("Código en GitHub", "Code on GitHub"),
     # Resultados
     ('.replace(".", ",") + " s"', '+ " s"'),
     ('"Conecta en "', '"Connects in "'),
@@ -96,7 +89,7 @@ TEXTS = [
     ('"No se ha podido inspeccionar"', '"Couldn\'t inspect it"'),
 ]
 
-# Mensajes que escriben checker.py y app.py. Se traducen en el navegador porque la API responde en español.
+# Mensajes de la API: los que escriben checker.py y app.py...
 SERVER = {
     "El nombre no resuelve en DNS": "The domain name doesn't exist",
     "Tiempo de espera agotado": "It took too long to answer",
@@ -110,7 +103,49 @@ SERVER = {
     "Codifica en porcentaje los caracteres no ASCII de la ruta": "Percent-encode the special characters in the path",
     "El destino apunta a una red privada o reservada": "That address points to a private or reserved network",
     "Servicio ocupado; inténtalo en unos segundos": "Busy right now; try again in a few seconds",
+    "Demasiadas peticiones": "Too many requests",
+    "Falta Content-Length": "Content-Length is missing",
+    "Petición demasiado grande": "The request is too large",
+    "No existe": "Not found",
+    "Método no permitido": "Method not allowed",
 }
+# ...y los de registration.py, que llevan el nombre del campo dentro.
+REGISTRATION = [
+    (r"El documento debe ser un objeto JSON", r"The document must be a JSON object"),
+    (r"(\w+) debe ser un texto no vacío", r"\1 must be a non-empty string"),
+    (r"(\w+) debe ser true o false", r"\1 must be true or false"),
+    (r"(\w+) debe ser una lista de textos", r"\1 must be a list of strings"),
+    (r"(\w+) debe ser una lista", r"\1 must be a list"),
+    (r"type debe ser (.+)", r"type must be \1"),
+    (r"El campo endpoints es de un borrador antiguo: ahora se llama services",
+     r"The endpoints field comes from an old draft: it is now called services"),
+    (r"services está vacío: nadie sabrá cómo usar el agente", r"services is empty: nobody will know how to use the agent"),
+    (r"(services\[\d+\]) necesita name y endpoint", r"\1 needs name and endpoint"),
+    (r"(services\[\d+\]) usa http:// sin cifrar", r"\1 uses unencrypted http://"),
+    (r"registrations está vacío: añade agentId y agentRegistry tras registrarte",
+     r"registrations is empty: add agentId and agentRegistry once you have registered"),
+    (r"(registrations\[\d+\]) necesita agentId y agentRegistry \(eip155:cadena:0x\.\.\.\)",
+     r"\1 needs agentId and agentRegistry (eip155:chain:0x...)"),
+    (r"Sin supportedTrust el agente solo se usa para descubrimiento",
+     r"Without supportedTrust the agent is only used for discovery"),
+]
+# Al revés: estos los escribe Pydantic en inglés.
+INVALID_BODY = {
+    "missing": "Falta este campo", "json_invalid": "El JSON está mal escrito", "string_type": "Debe ser un texto",
+    "string_too_long": "Es demasiado largo", "model_attributes_type": "Debe ser un objeto JSON",
+}
+
+
+def message(text: str) -> str:
+    """Un mensaje de la API en inglés. Puede llevar un detalle detrás de ": "."""
+    if text in SERVER:
+        return SERVER[text]
+    for spanish, english in REGISTRATION:
+        match = re.fullmatch(spanish, text)
+        if match:
+            return match.expand(english)
+    head, colon, detail = text.partition(": ")
+    return SERVER.get(head, head) + colon + detail
 
 
 def translate(page: str) -> str:
@@ -131,3 +166,8 @@ def prefers_english(accept_language: str) -> bool:
             if weight > best:
                 best, choice = weight, match[1]
     return choice != "es" if accept_language.strip(" *") else False
+
+
+def api_in_english(accept_language: str) -> bool:
+    """La API habla inglés salvo que pidan español: los programas no suelen decir su idioma."""
+    return prefers_english(accept_language) or not accept_language.strip(" *")

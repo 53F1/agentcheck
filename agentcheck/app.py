@@ -8,10 +8,13 @@ import time
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, docs, english, page, registration
+from . import __version__, docs, english, layout, page, registration
 from .checker import InvalidTarget, check
 from .config import Settings, load_settings
 
@@ -59,18 +62,60 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     limiter = RateLimiter(settings.rate_limit_per_minute)
     pages = {
         path: {"es": render(settings, LOGO), "en": render(settings, LOGO, english=True)}
-        for path, render in (("/", page.render), ("/docs", docs.render))
+        for path, render in (
+            ("/", page.render), ("/docs", docs.render), ("/privacy", layout.privacy), ("404", layout.missing),
+        )
     }
+
+    images = {"/card.png": layout.card(), "/apple-touch-icon.png": layout.icon()}
+
+    def wants_english(request: Request) -> bool:
+        return english.api_in_english(request.headers.get("accept-language", ""))
+
+    def say(request: Request, text: str) -> str:
+        return english.message(text) if wants_english(request) else text
+
+    def show(request: Request, name: str, lang: str = "", status: int = 200) -> HTMLResponse:
+        if lang not in ("es", "en"):
+            lang = "en" if english.prefers_english(request.headers.get("accept-language", "")) else "es"
+        return HTMLResponse(pages[name][lang], status, {"Vary": "Accept-Language", "Content-Language": lang})
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> Response:
+        if exc.status_code == 404 and "text/html" in request.headers.get("accept", ""):
+            return show(request, "404", request.query_params.get("lang", ""), 404)
+        detail = {404: "No existe", 405: "Método no permitido"}.get(exc.status_code, exc.detail)
+        return JSONResponse({"detail": say(request, detail)}, exc.status_code, exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_body(request: Request, exc: RequestValidationError) -> Response:
+        errors = jsonable_encoder(exc.errors())
+        if not wants_english(request):
+            for error in errors:
+                error["msg"] = english.INVALID_BODY.get(error["type"], error["msg"])
+        return JSONResponse({"detail": errors}, 422)
 
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/docs", response_class=HTMLResponse, include_in_schema=False)
+    @app.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
     def html_page(request: Request, lang: str = "") -> HTMLResponse:
-        if lang not in ("es", "en"):
-            lang = "en" if english.prefers_english(request.headers.get("accept-language", "")) else "es"
-        content = pages[request.scope["route"].path][lang]
-        return HTMLResponse(content, headers={"Vary": "Accept-Language", "Content-Language": lang})
+        return show(request, request.scope["route"].path, lang)
+
+    @app.get("/card.png", include_in_schema=False)
+    @app.get("/apple-touch-icon.png", include_in_schema=False)
+    def image(request: Request) -> Response:
+        return Response(images[request.scope["route"].path], media_type="image/png")
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots() -> Response:
+        return Response(f"User-agent: *\nAllow: /\nSitemap: {settings.public_url}/sitemap.xml\n", media_type="text/plain")
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def sitemap() -> Response:
+        return Response(layout.sitemap(settings), media_type="application/xml")
 
     @app.get("/logo.svg", include_in_schema=False)
+    @app.get("/favicon.ico", include_in_schema=False)
     def logo() -> Response:
         return Response(LOGO, media_type="image/svg+xml")
 
@@ -85,18 +130,18 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
         return registration.build(settings)
 
     @app.post("/v1/validate-registration")
-    def validate_registration(document: Any = Body()) -> dict[str, Any]:
-        """Gratis: revisa un archivo de registro ERC-8004."""
-        result = registration.validate(document)
+    def validate_registration(request: Request, document: Any = Body()) -> dict[str, Any]:
+        """Free: checks an ERC-8004 registration file."""
+        result = {kind: [say(request, text) for text in texts] for kind, texts in registration.validate(document).items()}
         return {"valid": not result["errors"], **result}
 
     @app.post("/v1/check")
-    def run_check(body: CheckRequest) -> dict[str, Any]:
-        """De pago si x402 está activo. Los errores 4xx/5xx no se cobran."""
+    def run_check(request: Request, body: CheckRequest) -> dict[str, Any]:
+        """Inspects an address. Paid if x402 is enabled; 4xx/5xx errors are never charged."""
         if not slots.acquire(blocking=False):
             raise HTTPException(503, "Servicio ocupado; inténtalo en unos segundos")
         try:
-            return check(body.url, settings.allow_private_targets)
+            return check(body.url, settings.allow_private_targets, wants_english(request))
         except InvalidTarget as exc:
             raise HTTPException(400, str(exc)) from exc
         finally:
@@ -112,12 +157,12 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
             client = request.headers.get(settings.client_ip_header, "") if settings.client_ip_header else ""
             client = client or (request.client.host if request.client else "")
             if not limiter.allow(client):
-                return JSONResponse({"detail": "Demasiadas peticiones"}, 429, {"Retry-After": "60"})
+                return JSONResponse({"detail": say(request, "Demasiadas peticiones")}, 429, {"Retry-After": "60"})
             length = request.headers.get("content-length", "")
             if not length.isdigit():
-                return JSONResponse({"detail": "Falta Content-Length"}, 411)
+                return JSONResponse({"detail": say(request, "Falta Content-Length")}, 411)
             if int(length) > MAX_BODY:
-                return JSONResponse({"detail": "Petición demasiado grande"}, 413)
+                return JSONResponse({"detail": say(request, "Petición demasiado grande")}, 413)
         return await call_next(request)
 
     return app

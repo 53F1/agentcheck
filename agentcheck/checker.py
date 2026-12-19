@@ -21,6 +21,8 @@ from urllib.parse import urlsplit
 
 from eth_utils import keccak
 
+from .english import message
+
 CONNECT_TIMEOUT = 5.0
 TOTAL_TIMEOUT = 10.0
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
@@ -76,7 +78,7 @@ def score(report: dict[str, Any]) -> int:
     return points
 
 
-def check(url: str, allow_private: bool = False) -> dict[str, Any]:
+def check(url: str, allow_private: bool = False, english: bool = False) -> dict[str, Any]:
     scheme, host, port, path = parse_target(url, allow_private)
     started = time.perf_counter()
 
@@ -131,7 +133,7 @@ def check(url: str, allow_private: bool = False) -> dict[str, Any]:
             except ssl.SSLCertVerificationError as exc:
                 report["tls"] = {"valid": False, "version": None, "expires_at": None, "days_left": None}
                 report["error"] = f"Certificado no válido: {exc.verify_message}"
-                return finish(report, elapsed())
+                return finish(report, elapsed(), english)
             sock = tls_sock
 
             def abort_tls() -> None:
@@ -170,10 +172,12 @@ def check(url: str, allow_private: bool = False) -> dict[str, Any]:
             watchdog.cancel()
         if sock:
             sock.close()
-    return finish(report, elapsed())
+    return finish(report, elapsed(), english)
 
 
-def finish(report: dict[str, Any], total_ms: float) -> dict[str, Any]:
+def finish(report: dict[str, Any], total_ms: float, english: bool) -> dict[str, Any]:
+    if english and report["error"]:  # antes de la huella, que cubre también este texto
+        report["error"] = message(report["error"])
     report["total_ms"] = total_ms
     report["score"] = score(report)
     report["report_hash"] = report_hash(report)

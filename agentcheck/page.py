@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import html
-import json
 
 from .config import Settings
-from .english import SERVER, translate
+from .english import translate
+from .layout import X_USER, common, fill
 
-EMAIL = "hola.agentcheck@gmail.com"
-X_USER = "HiTzBat"
 EXPLORERS = {"1": "etherscan.io", "11155111": "sepolia.etherscan.io",
              "8453": "basescan.org", "84532": "sepolia.basescan.org"}
 
@@ -24,38 +22,14 @@ SAMPLE = (
     "008c0c3800000000000000000000000000000000000000000000000000000000000000400060000200000000000000000020"
 )
 
-# Lo que comparten la portada y /docs.
-BASE_CSS = """:root{--bg:#e8eef5;--paper:#fff;--ink:#2b3a52;--soft:#56657c;--line:#cbd7e5;--blue:#3f649c;
---g:#2d7358;--o:#8a5a1c;--r:#b83642;
---sans:Seravek,"Gill Sans Nova",Ubuntu,Calibri,"DejaVu Sans",source-sans-pro,sans-serif;
---mono:"Cascadia Mono",Consolas,"SF Mono",Menlo,"Roboto Mono",monospace}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;color-scheme:light}
-body{margin:0;background:var(--bg);color:var(--ink);font:1.1875rem/1.6 var(--sans)}
-.w{width:min(100% - 2.5rem,68rem);margin-inline:auto}
-a{color:var(--blue);text-underline-offset:.2em;text-decoration-thickness:1px}
-:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-h1,h2{margin:0;font-weight:500;line-height:1.1;letter-spacing:-.015em;text-wrap:balance}
-button{font:inherit;color:inherit;cursor:pointer}
-p{margin:0;text-wrap:pretty}
-
-nav{display:flex;gap:1.75rem;align-items:center;padding-block:1.4rem}
-nav a{text-decoration:none;color:var(--soft)}
-nav a:hover{color:var(--ink);text-decoration:underline}
-nav .logo{margin-right:auto;color:var(--ink);font-weight:600;font-size:1.25rem;display:flex;gap:.6rem;align-items:center}
-nav svg{width:2.1rem;height:2.1rem}"""
-
 PAGE = """<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AgentCheck: inspección de agentes y APIs</title>
-<meta name="description" content="Pon la dirección de tu agente o tu API y mira qué funciona y qué falla. Gratis y sin registro.">
-<meta name="theme-color" content="#e8eef5">
-<link rel="icon" href="/logo.svg" type="image/svg+xml">
-<link rel="alternate" hreflang="es" href="@@URL@@/?lang=es">
-<link rel="alternate" hreflang="en" href="@@URL@@/?lang=en">
+<title>@@TITLE@@</title>
+<meta name="description" content="@@ABOUT@@">
+@@HEAD@@
 <style>
 @@BASE@@
 
@@ -64,11 +38,11 @@ h1{font-size:clamp(2.5rem,5vw,3.75rem)}
 .lead{color:var(--soft);max-width:30rem;margin:1.4rem 0 2rem}
 form{display:flex;gap:.35rem;padding:.35rem;background:var(--paper);border:1px solid var(--line);border-radius:.6rem;max-width:34rem;transition:border-color .3s}
 input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;padding:.7rem .9rem;outline:0}
-input::placeholder{color:#6b7990}
+input::placeholder{color:var(--soft)}
 form:focus-within{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
-#go{border:0;border-radius:.4rem;background:var(--blue);color:#fff;padding:.7rem 1.35rem;transition:background .3s}
-#go:hover{background:#34548a}
-#go:disabled{cursor:progress;background:#6f87ac}
+#go{border:0;border-radius:.4rem;background:var(--btn);color:#fff;padding:.7rem 1.35rem;transition:background .3s}
+#go:hover{background:var(--btn2)}
+#go:disabled{cursor:progress;background:var(--btn3)}
 .try{margin-top:1.1rem;max-width:33rem;color:var(--soft);font-size:1.0625rem}
 .try button{background:none;border:0;padding:0;color:var(--blue);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
 .try button:hover,.also button:hover{color:var(--ink)}
@@ -99,8 +73,8 @@ body{position:relative}
 [hidden]{display:none!important}
 
 /* Datos */
-.facts{background:#f8fafc;padding-block:clamp(3.5rem,7vw,5.5rem)}
-.facts h2,.call h2{font-size:clamp(1.9rem,3.8vw,2.9rem);max-width:22ch}
+.facts{background:var(--band);padding-block:clamp(3.5rem,7vw,5.5rem)}
+.facts h2,.call h2,.faq h2{font-size:clamp(1.9rem,3.8vw,2.9rem);max-width:22ch}
 .facts h2 em{font-style:normal;color:var(--r)}
 .facts .intro{max-width:38rem;margin:1.1rem 0 2rem;color:var(--soft)}
 #grid{display:block;width:100%;height:auto}
@@ -110,30 +84,37 @@ body{position:relative}
 .why strong{display:block;font-size:2.25rem;font-weight:500;line-height:1.1;margin-bottom:.3rem;color:var(--ink)}
 code{font-family:var(--mono);font-size:.85em}
 
+/* Preguntas */
+.faq{padding-block:clamp(3.5rem,7vw,5.5rem)}
+.faq .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:2rem clamp(2rem,6vw,5rem);align-items:start}
+details{border-bottom:1px solid var(--line)}
+summary{padding:1rem 2rem 1rem 0;cursor:pointer;font-weight:600;line-height:1.4;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:.4rem;top:1.45rem;width:.55rem;height:.55rem;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .25s}
+[open]>summary::after{transform:translateY(.25rem) rotate(225deg)}
+summary:hover{color:var(--blue)}
+details p{color:var(--soft);padding-bottom:1.2rem;max-width:38rem}
+
 /* Contacto */
-.call{background:#dbe5f0;padding-block:clamp(3.5rem,7vw,5.5rem) 2.25rem}
-.call p{max-width:34rem;margin-top:1.1rem;color:#4b5a71}
+.call{background:var(--band2);padding-block:clamp(3.5rem,7vw,5.5rem) 3rem}
+.call p{max-width:34rem;margin-top:1.1rem;color:var(--soft)}
 .mail{display:inline-block;margin-top:1.6rem;font-size:clamp(1.35rem,3.4vw,2.1rem);line-height:1.2}
 .also{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin-top:.9rem}
-.also button{background:none;border:0;padding:0;color:#36588c;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
-.call a{color:#36588c}
+.also button{background:none;border:0;padding:0;color:var(--blue);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
 .mail:hover,.also a:hover{color:var(--ink)}
-.tech{display:grid;grid-template-columns:1.3fr 1fr;gap:2.5rem 5rem;border-top:1px solid #bccadb;margin-top:clamp(3rem,6vw,4.5rem);padding-top:2rem;font-size:1rem}
+.tech{display:grid;grid-template-columns:1.3fr 1fr;gap:2.5rem 5rem;border-top:1px solid var(--line);margin-top:clamp(3rem,6vw,4.5rem);padding-top:2rem;font-size:1rem}
 .tech>*{min-width:0}
 .tech p{margin:0 0 .8rem}
 pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--ink)}
 
-@media(max-width:58rem){#field{-webkit-mask:radial-gradient(circle at 50% 62%,#000 12rem,#0005 24rem);mask:radial-gradient(circle at 50% 62%,#000 12rem,#0005 24rem)}.hero{grid-template-columns:minmax(0,1fr);padding-bottom:4rem}.tech{grid-template-columns:1fr}}
-@media(max-width:40rem){nav{gap:.85rem;font-size:1rem}nav .logo{font-size:1.0625rem;gap:.45rem}form{flex-direction:column}.why{grid-template-columns:1fr;gap:1.5rem}.tests{column-gap:1rem}.test .pts{display:block;margin:0}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+@media(max-width:58rem){#field{-webkit-mask:radial-gradient(circle at 50% 62%,#000 12rem,#0005 24rem);mask:radial-gradient(circle at 50% 62%,#000 12rem,#0005 24rem)}.hero{grid-template-columns:minmax(0,1fr);padding-bottom:4rem}.tech,.faq .w{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:40rem){form{flex-direction:column}.why{grid-template-columns:1fr;gap:1.5rem}.tests{column-gap:1rem}.test .pts{display:block;margin:0}}
 </style>
 </head>
 <body>
 <canvas id="field" aria-hidden="true"></canvas>
-<header class="w">
-<nav><a class="logo" href="/?lang=@@LANG@@">@@LOGO@@AgentCheck</a><a href="#datos">Datos</a><a href="/docs?lang=@@LANG@@">API</a><a href="#contacto">Contacto</a>@@SWITCH@@</nav>
-</header>
-<main>
+@@HEADER@@
+<main id="main">
 <div class="w hero">
 <div>
 <h1>¿Tu agente pasa la inspección?</h1>
@@ -148,10 +129,10 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
 <div class="dial"><canvas id="dial" aria-hidden="true"></canvas><div class="mid" aria-hidden="true"><b id="score">100</b><span id="verdict">puntos en juego</span></div></div>
 <div class="name" role="status"><h2 id="title">Cuatro pruebas, cien puntos</h2><div id="when">Cada línea del círculo es un punto.</div></div>
 <div class="tests">
-<div class="test" id="conn" style="--c:#34568c"><b>Conexión</b><span class="pts">40</span><p>¿Existe y acepta visitas?</p></div>
-<div class="test" id="http" style="--c:#4579b4"><b>Respuesta</b><span class="pts">30</span><p>¿Contesta sin errores?</p></div>
-<div class="test" id="tls" style="--c:#4c97b3"><b>Certificado</b><span class="pts">20</span><p>¿Es válido y no caduca ya?</p></div>
-<div class="test" id="speed" style="--c:#55a597"><b>Velocidad</b><span class="pts">10</span><p>¿Tarda menos de un segundo?</p></div>
+<div class="test" id="conn" style="--c:var(--c1)"><b>Conexión</b><span class="pts">40</span><p>¿Existe y acepta visitas?</p></div>
+<div class="test" id="http" style="--c:var(--c2)"><b>Respuesta</b><span class="pts">30</span><p>¿Contesta sin errores?</p></div>
+<div class="test" id="tls" style="--c:var(--c3)"><b>Certificado</b><span class="pts">20</span><p>¿Es válido y no caduca ya?</p></div>
+<div class="test" id="speed" style="--c:var(--c4)"><b>Velocidad</b><span class="pts">10</span><p>¿Tarda menos de un segundo?</p></div>
 </div>
 </div>
 </div>
@@ -168,6 +149,19 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
 </div>
 </div></section>
 
+<section class="faq" id="preguntas"><div class="w">
+<h2>[[Preguntas frecuentes||Common questions]]</h2>
+<div>
+<details open><summary>[[¿Qué se comprueba?||What gets checked?]]</summary><p>[[Que la dirección exista y acepte conexiones, que responda sin errores, que su certificado sea válido y que no tarde demasiado. No se mira si el agente hace bien su trabajo.||That the address exists and accepts connections, answers without errors, has a valid certificate and doesn't take too long. It doesn't look at whether the agent does its job well.]]</p></details>
+<details><summary>[[¿Qué es un agente ERC-8004?||What is an ERC-8004 agent?]]</summary><p>[[Un programa apuntado en un registro público de Ethereum o de una red compatible para que otros lo encuentren. Al apuntarse da una dirección con sus datos, y esa dirección puede dejar de funcionar.||A program listed in a public registry on Ethereum or a compatible network so that others can find it. When it signs up it gives an address with its details, and that address can stop working.]]</p></details>
+<details><summary>[[¿Sirve para una web o una API normal?||Does it work for a regular website or API?]]</summary><p>[[Sí. Vale cualquier dirección pública que empiece por <code>http://</code> o <code>https://</code>.||Yes. Any public address starting with <code>http://</code> or <code>https://</code> will do.]]</p></details>
+<details><summary>[[¿Cuánto cuesta?||How much does it cost?]]</summary><p>@@PRICE@@ @@RATE@@</p></details>
+<details><summary>[[¿Puede molestar a la web que inspecciono?||Can it bother the site I inspect?]]</summary><p>[[No debería: cada inspección es una sola visita, no sigue enlaces y se identifica como AgentCheck.||It shouldn't: each inspection is a single visit, follows no links and identifies itself as AgentCheck.]]</p></details>
+<details><summary>[[¿Se guarda lo que inspecciono?||Do you keep what I inspect?]]</summary><p>[[No. Ni las direcciones ni los resultados. Más detalles en <a href="/privacy?lang=es">Privacidad</a>.||No. Neither the addresses nor the results. More in <a href="/privacy?lang=en">Privacy</a>.]]</p></details>
+<details><summary>[[¿Me avisa si mi agente se cae?||Will it tell me if my agent goes down?]]</summary><p>[[Todavía no: cada inspección la pides tú. Si te interesa, <a href="#contacto">escríbeme</a>.||Not yet: you ask for each inspection yourself. If you'd like that, <a href="#contacto">write to me</a>.]]</p></details>
+</div>
+</div></section>
+
 <section class="call" id="contacto"><div class="w">
 <h2>¿Tienes muchos agentes? Escríbeme.</h2>
 <p>Cuéntame cuántos son y dónde están registrados, y vemos cuáles fallan. Te contesto yo, no un formulario.</p>
@@ -179,31 +173,32 @@ pre{margin:0 0 .8rem;overflow-x:auto;font:.85rem/1.65 var(--mono);color:var(--in
   -H "Content-Type: application/json" \\
   -d '{"url": "https://example.com/"}'</pre>
 <a href="/docs?lang=@@LANG@@">Documentación de la API</a></div>
-<div><p>@@IDENTITY@@</p><p><a href="/agent-registration.json">Archivo de registro</a></p><p><a href="https://github.com/53F1/agentcheck">Código en GitHub</a></p></div>
+<div><p>@@IDENTITY@@</p></div>
 </div>
 </div></section>
 </main>
+@@FOOTER@@
 <script>
 const $ = id => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ms = n => n < 1000 ? Math.round(n) + " ms" : (n / 1000).toFixed(1).replace(".", ",") + " s";
-// Traduce los mensajes del servidor, que pueden llevar un detalle detrás de ": ".
-const server = @@SERVER@@;
-const tr = text => {
-  const [head, ...rest] = text.split(": ");
-  return server[text] || [server[head] || head, ...rest].join(": ");
-};
 const tests = {conn: 40, http: 30, tls: 20, speed: 10}, texts = {};
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-const IDLE = rgb("#a3b8d3"), BUSY = rgb("#34568c"), LOST = rgb("#cf4450");
+// Los colores salen del CSS, que cambia entre día y noche.
+const css = name => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+let IDLE, BUSY, LOST, DOT, HUES;
+function colors() {
+  [IDLE, BUSY, LOST, DOT] = ["idle", "c1", "lost", "dot"].map(name => rgb(css(name)));
+  HUES = Object.fromEntries(Object.keys(tests).map((id, i) => [id, rgb(css("c" + (i + 1)))]));
+}
+colors();
 
 // Cada línea persigue su largo y su color, y por eso todo se mueve con suavidad.
 const lines = [];
 let angle = -Math.PI / 2 + .04;
 for (const id in tests) {
-  const color = rgb($(id).style.getPropertyValue("--c").trim());
   for (let i = 0; i < tests[id]; i++) {
-    lines.push({id, color, angle, size: 0, tint: [...IDLE], alpha: 1, state: ""});
+    lines.push({id, angle, size: 0, tint: [...IDLE], alpha: 1, state: ""});
     angle += (2 * Math.PI - .32) / 100;
   }
   angle += .08;
@@ -220,7 +215,7 @@ function target(line, t) {
   let size = .13 + .045 * Math.sin(a * 3 - t * 1.1) + .03 * Math.sin(a * 5 + t * .8), tint = IDLE;
   if (line.state) {
     size = line.state === "won" ? .27 + .018 * Math.sin(a * 4 - t * 1.4) : .09;
-    tint = line.state === "won" ? line.color : LOST;
+    tint = line.state === "won" ? HUES[line.id] : LOST;
   } else if (mode === "busy") {
     const behind = ((t * 3.4 - a) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), glow = Math.exp(-behind * 1.5);
     size = .08 + .24 * glow;
@@ -237,9 +232,9 @@ const wave = (now, color, force) => waves.push({now, color, force});
 let lanes = [], lanesAt = -1e9;
 function measure(home) {
   lanes = [];
-  for (const el of document.querySelectorAll("nav a, h1, .lead, .try, .name h2, #when, .test b, .test .pts, .test p")) {
+  for (const item of document.querySelectorAll("nav a, nav button, h1, .lead, .try, .name h2, #when, .test b, .test .pts, .test p")) {
     const range = document.createRange();
-    range.selectNodeContents(el);
+    range.selectNodeContents(item);
     for (const r of range.getClientRects())
       lanes.push([r.left - home.left - 12, r.top - home.top - 5, r.right - home.left + 12, r.bottom - home.top + 5]);
   }
@@ -274,7 +269,7 @@ function drawField(now) {
       }
       // Uno de cada cinco, siempre los mismos.
       const down = (row * 2 + col) % 5 === 0;
-      const size = 5 + 7 * lift, tint = down && lift ? [207, 68, 80] : color || [150, 175, 206];
+      const size = 5 + 7 * lift, tint = down && lift ? LOST : color || DOT;
       soil.fillStyle = "rgba(" + tint + "," + (.2 + .55 * lift) + ")";
       soil.fillRect(x - size / 2, y - size / 2, size, size);
     }
@@ -347,9 +342,9 @@ function say(title, note) { $("title").textContent = title; $("when").textConten
 function grade(r) {
   const s = r.http_status, t = r.tls, days = t && t.days_left;
   return {
-    conn: [r.reachable ? 40 : 0, r.reachable ? "Conecta en " + ms(r.tcp_ms) : tr(r.error)],
+    conn: [r.reachable ? 40 : 0, r.reachable ? "Conecta en " + ms(r.tcp_ms) : r.error],
     http: [s === null || s >= 500 ? 0 : s < 400 ? 30 : 10,
-      s === null ? (r.reachable && r.error ? tr(r.error) : "Sin respuesta")
+      s === null ? (r.reachable && r.error ? r.error : "Sin respuesta")
       : s < 300 ? "Todo correcto (" + s + ")" : s < 400 ? "Redirige a otra dirección (" + s + ")"
       : s === 404 ? "Esa página no existe (404)" : s < 500 ? "Rechaza la visita (" + s + ")" : "Error del servidor (" + s + ")"],
     tls: [!t || !t.valid ? 0 : days >= 14 ? 20 : 10,
@@ -385,7 +380,7 @@ function paint(r) {
       const good = r.score >= 90, bad = r.score < 50;
       center(r.score, good ? "Pasa" : bad ? "No pasa" : "A revisar", good ? "ok" : bad ? "bad" : "warn");
       if (!calm) {
-        ripple = {start: performance.now(), color: good ? "#2d7358" : bad ? "#cf4450" : "#b9802f"};
+        ripple = {start: performance.now(), color: css(good ? "g" : bad ? "lost" : "o")};
         wave(performance.now(), good ? [72, 150, 120] : bad ? [207, 68, 80] : [203, 148, 68], .95);
         nextWave = performance.now() + 5200;
       }
@@ -410,12 +405,12 @@ async function inspect(url) {
   if (matchMedia("(max-width: 58rem)").matches) $("sheet").scrollIntoView({behavior: calm ? "auto" : "smooth"});
   let report = null, problem = "";
   try {
-    const res = await fetch("/v1/check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url})});
+    const res = await fetch("/v1/check", {method: "POST", headers: {"Content-Type": "application/json", "Accept-Language": document.documentElement.lang}, body: JSON.stringify({url})});
     const data = await res.json().catch(() => ({}));
     if (res.ok) report = data;
     else problem = res.status === 402 ? "Esta inspección es de pago: pídela desde la API con un cliente x402."
       : res.status === 429 ? "Demasiadas seguidas. Espera un minuto y repite."
-      : typeof data.detail === "string" ? tr(data.detail) : "Revisa la dirección y repite.";
+      : typeof data.detail === "string" ? data.detail : "Revisa la dirección y repite.";
   } catch { problem = "No hay conexión con AgentCheck. Repite en un momento."; }
   mode = "idle";
   if (report) {
@@ -435,6 +430,7 @@ const bits = [..."@@SAMPLE@@"].map(c => parseInt(c, 16).toString(2).padStart(4, 
 const grid = $("grid"), pen = grid.getContext("2d");
 let shown = bits.length;
 function draw() {
+  const [dead, fine, blank] = ["lost", "cell", "cell0"].map(css);
   const cols = grid.clientWidth < 700 ? 50 : 100, size = grid.clientWidth * devicePixelRatio / cols;
   grid.width = size * cols;
   grid.height = size * bits.length / cols;
@@ -442,13 +438,14 @@ function draw() {
   for (let i = 0; i < bits.length; i++) {
     const red = i < shown && bits[i] === "1";
     found += red;
-    pen.fillStyle = red ? "#cf4450" : i < shown ? "#b9c8da" : "#e3eaf2";
+    pen.fillStyle = red ? dead : i < shown ? fine : blank;
     pen.fillRect(i % cols * size, Math.floor(i / cols) * size, size * .8, size * .8);
   }
   $("found").textContent = found;
 }
 draw();
 addEventListener("resize", draw);
+addEventListener("themechange", () => { colors(); draw(); wake(); });
 if (!calm) new IntersectionObserver((seen, watcher) => {
   if (!seen[0].isIntersecting) return;
   watcher.disconnect();
@@ -487,17 +484,21 @@ def _identity(settings: Settings, english: bool) -> str:
 
 
 def render(settings: Settings, logo: str, english: bool = False) -> str:
+    limit = settings.rate_limit_per_minute
     if english:
+        title = "AgentCheck: inspection for agents and APIs"
+        about = "Enter the address of your agent or API and see what works and what doesn't. Free, no sign-up."
         price = f"{settings.price} per inspection, with x402." if settings.x402_enabled else "Free, no sign-up."
-        switch = '<a href="/?lang=es" hreflang="es" lang="es" aria-label="ES, versión en español">ES</a>'
+        rate = f"Up to {limit} inspections per minute." if limit else ""
     else:
+        title = "AgentCheck: inspección de agentes y APIs"
+        about = "Pon la dirección de tu agente o tu API y mira qué funciona y qué falla. Gratis y sin registro."
         price = f"{settings.price} por inspección, con x402." if settings.x402_enabled else "Gratis y sin registro."
-        switch = '<a href="/?lang=en" hreflang="en" lang="en" aria-label="EN, English version">EN</a>'
-    page = (translate(PAGE) if english else PAGE).replace("@@@X_USER@@", "@" + X_USER)
-    for key, value in {
-        "BASE": BASE_CSS, "LOGO": logo, "PRICE": html.escape(price), "URL": html.escape(settings.public_url),
-        "IDENTITY": _identity(settings, english), "LANG": "en" if english else "es", "SWITCH": switch,
-        "SERVER": json.dumps(SERVER if english else {}, ensure_ascii=False), "EMAIL": EMAIL, "X_USER": X_USER, "SAMPLE": SAMPLE,
-    }.items():
-        page = page.replace(f"@@{key}@@", value)
-    return page
+        rate = f"Hasta {limit} inspecciones por minuto." if limit else ""
+    if settings.x402_enabled:
+        about = about.rsplit(". ", 1)[0] + "."
+    template = (translate(PAGE) if english else PAGE).replace("@@@X_USER@@", "@" + X_USER)
+    return fill(template, english, {
+        "IDENTITY": _identity(settings, english), "PRICE": html.escape(price), "RATE": rate, "SAMPLE": SAMPLE,
+        **common(settings, logo, english, "/", title, about),
+    })

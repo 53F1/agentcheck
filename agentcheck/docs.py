@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import html
 import json
-import re
 
 from .config import Settings
-from .page import BASE_CSS, EMAIL
+from .layout import common, fill
 
 # Respuesta real del 18-12-2026, para que se vea el formato antes de probar nada.
 EXAMPLE = {
@@ -34,19 +33,16 @@ TEMPLATE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>[[API de AgentCheck: documentación||AgentCheck API: documentation]]</title>
-<meta name="description" content="[[Inspecciona agentes y APIs desde tu código: una petición y recibes una nota de 0 a 100.||Inspect agents and APIs from your code: one request gets you a score from 0 to 100.]]">
-<meta name="theme-color" content="#e8eef5">
-<link rel="icon" href="/logo.svg" type="image/svg+xml">
-<link rel="alternate" hreflang="es" href="@@URL@@/docs?lang=es">
-<link rel="alternate" hreflang="en" href="@@URL@@/docs?lang=en">
+<title>@@TITLE@@</title>
+<meta name="description" content="@@ABOUT@@">
+@@HEAD@@
 <style>
 @@BASE@@
 h1{font-size:clamp(2.3rem,4.6vw,3.4rem)}
 .lead{color:var(--soft);max-width:36rem;margin:1.2rem 0 0}
 .top{padding-block:clamp(1.5rem,4vw,3rem) clamp(2.5rem,5vw,4rem)}
 .part{padding-block:clamp(3rem,6vw,5rem)}
-.part:nth-of-type(odd){background:#f8fafc}
+.part:nth-of-type(odd){background:var(--band)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:2.5rem clamp(2.5rem,6vw,5rem);align-items:start}
 h2{font-size:clamp(1.7rem,3.2vw,2.35rem)}
 h3{margin:2.5rem 0 .9rem;font-size:1.25rem;font-weight:600;line-height:1.3}
@@ -60,33 +56,33 @@ code{font-family:var(--mono);font-size:.85em;overflow-wrap:anywhere}
 input,textarea{flex:1;min-width:0;width:100%;border:0;background:none;color:var(--ink);font:inherit;padding:.6rem .8rem}
 textarea{display:block;font:.9rem/1.6 var(--mono);height:20rem;resize:vertical;padding:1rem 1.15rem}
 input:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:-2px;border-radius:.4rem}
-.go{border:0;border-radius:.4rem;background:var(--blue);color:#fff;padding:.6rem 1.25rem;transition:background .3s}
-.go:hover{background:#34548a}.go:disabled{cursor:progress;background:#6f87ac}
+.go{border:0;border-radius:.4rem;background:var(--btn);color:#fff;padding:.6rem 1.25rem;transition:background .3s}
+.go:hover{background:var(--btn2)}.go:disabled{cursor:progress;background:var(--btn3)}
 .bar{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem 1.1rem;padding:.6rem 1.15rem;font-size:1rem;color:var(--soft)}
 .bar button{background:none;border:0;padding:.15rem 0;color:var(--soft);border-bottom:2px solid transparent}
 .bar button:hover{color:var(--ink)}
 .bar [aria-pressed=true]{color:var(--ink);border-color:var(--blue)}
 .bar .end{margin-left:auto;color:var(--blue)}
-.bar .go,.bar .go:hover{background:var(--blue);color:#fff;border:0;padding:.45rem 1.1rem}.bar .go:hover{background:#34548a}
+.bar .go,.bar .go:hover{background:var(--btn);color:#fff;border:0;padding:.45rem 1.1rem}.bar .go:hover{background:var(--btn2)}
 pre{margin:0;padding:.3rem 1.15rem 1.1rem;overflow-x:auto;font:.875rem/1.7 var(--mono);color:var(--ink)}
-.out{border-top:1px solid var(--line);background:#fbfcfe}
+.out{border-top:1px solid var(--line);background:var(--out)}
 .out pre{padding-inline:0}
 .line{display:block;padding-inline:1.15rem;width:max-content;min-width:100%;transition:background .2s}
 #result .line{width:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.line.on{background:#dce7f4}
-.k{color:#34568c}.s{color:#2d7358}.n{color:#8a5a1c}
+.line.on{background:var(--hover)}
+.k{color:var(--blue)}.s{color:var(--g)}.n{color:var(--o)}
 .note b{color:var(--ink);font-weight:600}
 .note.ok b{color:var(--g)}.note.warn b{color:var(--o)}.note.bad b{color:var(--r)}
 
 /* Cien puntos en fila, como el círculo de la portada */
 .points{display:flex;align-items:end;gap:1px;height:2.6rem;margin:.2rem 1.15rem .9rem}
 .points i{flex:1;min-width:0;height:100%;border-radius:1px;background:var(--c);transition:height .5s,background .5s}
-.points i.lost{height:35%;background:#cf4450}
-.points i.wait{height:20%;background:#a3b8d3}
+.points i.lost{height:35%;background:var(--lost)}
+.points i.wait{height:20%;background:var(--idle)}
 
 dl{margin:0}
 .fields div{display:grid;grid-template-columns:8.2rem minmax(0,1fr);gap:1rem;padding:.6rem .6rem;margin-inline:-.6rem;border-radius:.4rem;line-height:1.45}
-.fields div:hover{background:#dce7f4}
+.fields div:hover{background:var(--hover)}
 dt{font:.9rem/1.6 var(--mono)}
 dd{margin:0;color:var(--soft);font-size:1.0625rem}
 .rules{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem 1.5rem}
@@ -97,18 +93,13 @@ dd{margin:0;color:var(--soft);font-size:1.0625rem}
 .codes div:hover{background:none}
 .try{font-size:1.0625rem}
 .try button{background:none;border:0;padding:0;color:var(--blue);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
-footer{padding-block:2rem 2.5rem;display:flex;flex-wrap:wrap;gap:.6rem 2rem;font-size:1.0625rem}
-footer span{margin-right:auto;color:var(--soft)}
 @media(max-width:58rem){.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:40rem){nav{gap:.85rem;font-size:1rem}nav .logo{font-size:1.0625rem;gap:.45rem}.fields div{grid-template-columns:minmax(0,1fr);gap:0}.codes div{grid-template-columns:3rem minmax(0,1fr)}.rules{column-gap:1rem}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media(max-width:40rem){.fields div{grid-template-columns:minmax(0,1fr);gap:0}.codes div{grid-template-columns:3rem minmax(0,1fr)}.rules{column-gap:1rem}}
 </style>
 </head>
 <body>
-<header class="w">
-<nav><a class="logo" href="/?lang=@@LANG@@">@@LOGO@@AgentCheck</a><a href="/?lang=@@LANG@@">[[Inicio||Home]]</a><a href="/?lang=@@LANG@@#contacto">[[Contacto||Contact]]</a>@@SWITCH@@</nav>
-</header>
-<main>
+@@HEADER@@
+<main id="main">
 <div class="w top">
 <h1>[[Inspecciona desde tu código||Inspect from your code]]</h1>
 <p class="lead">[[Envías una dirección y recibes una nota de 0 a 100 con todo lo que se ha medido.||Send an address and get back a score from 0 to 100 with everything that was measured.]] @@PRICE@@</p>
@@ -126,7 +117,7 @@ footer span{margin-right:auto;color:var(--soft)}
 <div data-f="http_status"><dt>http_status</dt><dd>[[El código que responde. <code>null</code> si no contesta.||The status code it answers with. <code>null</code> if there is no answer.]]</dd></div>
 <div data-f="tls"><dt>tls</dt><dd>[[El certificado: si es válido y cuántos días le quedan. <code>null</code> si no se pudo mirar o la dirección es <code>http://</code>.||The certificate: whether it is valid and how many days are left. <code>null</code> if it couldn't be read or the address is <code>http://</code>.]]</dd></div>
 <div data-f="dns_ms tcp_ms total_ms"><dt>*_ms</dt><dd>[[Milisegundos hasta encontrar el servidor, en conectar y en total.||Milliseconds to find the server, to connect, and in total.]]</dd></div>
-<div data-f="error"><dt>error</dt><dd>[[Qué ha fallado, o <code>null</code>.||What went wrong, or <code>null</code>. The text is in Spanish, so rely on the other fields in your code.]]</dd></div>
+<div data-f="error"><dt>error</dt><dd>[[Qué ha fallado, o <code>null</code>.||What went wrong, or <code>null</code>.]]</dd></div>
 <div data-f="url checked_at ip"><dt>url, ip…</dt><dd>[[Qué se miró, cuándo y en qué servidor.||What was inspected, when, and on which server.]]</dd></div>
 <div data-f="report_hash"><dt>report_hash</dt><dd>[[Huella del informe. Si alguien cambia un dato, deja de coincidir.||Fingerprint of the report. If anyone changes a value, it no longer matches.]]</dd></div>
 </dl>
@@ -149,10 +140,10 @@ footer span{margin-right:auto;color:var(--soft)}
 <p>[[Son reglas fijas: con los mismos datos, cualquiera obtiene la misma nota.||The rules are fixed: given the same data, anyone gets the same score.]]</p>
 </div>
 <dl class="rules">
-<div style="--c:#34568c"><dt>[[Conexión||Connection]] <span>40</span></dt><dd>[[Acepta la conexión. Si no, la nota es 0.||It accepts the connection. If not, the score is 0.]]</dd></div>
-<div style="--c:#4579b4"><dt>[[Respuesta||Response]] <span>30</span></dt><dd>[[Código menor que 400. Con un 4xx, 10 puntos; con un 5xx, ninguno.||Status below 400. A 4xx earns 10 points, a 5xx none.]]</dd></div>
-<div style="--c:#4c97b3"><dt>[[Certificado||Certificate]] <span>20</span></dt><dd>[[Válido y con 14 días o más por delante. Si le quedan menos, 10 puntos.||Valid with 14 days or more left. With fewer, 10 points.]]</dd></div>
-<div style="--c:#55a597"><dt>[[Velocidad||Speed]] <span>10</span></dt><dd>[[Menos de 1 segundo en total. Menos de 3, 5 puntos.||Under 1 second in total. Under 3, 5 points.]]</dd></div>
+<div style="--c:var(--c1)"><dt>[[Conexión||Connection]] <span>40</span></dt><dd>[[Acepta la conexión. Si no, la nota es 0.||It accepts the connection. If not, the score is 0.]]</dd></div>
+<div style="--c:var(--c2)"><dt>[[Respuesta||Response]] <span>30</span></dt><dd>[[Código menor que 400. Con un 4xx, 10 puntos; con un 5xx, ninguno.||Status below 400. A 4xx earns 10 points, a 5xx none.]]</dd></div>
+<div style="--c:var(--c3)"><dt>[[Certificado||Certificate]] <span>20</span></dt><dd>[[Válido y con 14 días o más por delante. Si le quedan menos, 10 puntos.||Valid with 14 days or more left. With fewer, 10 points.]]</dd></div>
+<div style="--c:var(--c4)"><dt>[[Velocidad||Speed]] <span>10</span></dt><dd>[[Menos de 1 segundo en total. Menos de 3, 5 puntos.||Under 1 second in total. Under 3, 5 points.]]</dd></div>
 </dl>
 </div></section>
 
@@ -161,7 +152,7 @@ footer span{margin-right:auto;color:var(--soft)}
 <div class="route">POST /v1/validate-registration</div>
 <h2>[[Revisar un archivo de registro||Check a registration file]]</h2>
 <p>[[Comprueba que el archivo de tu agente sigue el formato de ERC-8004 antes de publicarlo. Es gratis.||Make sure your agent's file follows the ERC-8004 format before you publish it. It's free.]]</p>
-<p>[[<code>errors</code> son fallos que hay que corregir. <code>warnings</code> son consejos. Si no hay errores, <code>valid</code> es <code>true</code>.||<code>errors</code> are problems you need to fix. <code>warnings</code> are advice. With no errors, <code>valid</code> is <code>true</code>. The messages are in Spanish.]]</p>
+<p>[[<code>errors</code> son fallos que hay que corregir. <code>warnings</code> son consejos. Si no hay errores, <code>valid</code> es <code>true</code>.||<code>errors</code> are problems you need to fix. <code>warnings</code> are advice. With no errors, <code>valid</code> is <code>true</code>.]]</p>
 <p>[[Solo revisa el formato: no visita las direcciones ni consulta la cadena.||It only checks the format: it doesn't visit the addresses or look anything up on the chain.]]</p>
 <p class="try">[[Prueba con||Try]] <button type="button" id="broken">[[un archivo con fallos||a file with mistakes]]</button> [[o con||or]] <button type="button" id="ours">[[el de AgentCheck||AgentCheck's own]]</button>.</p>
 </div>
@@ -180,6 +171,7 @@ footer span{margin-right:auto;color:var(--soft)}
 <p>@@RATE@@</p>
 <p>[[Solo direcciones públicas, con <code>http://</code> o <code>https://</code> y en los puertos 80 y 443. No se siguen las redirecciones: un 301 se devuelve tal cual.||Public addresses only, with <code>http://</code> or <code>https://</code>, on ports 80 and 443. Redirects aren't followed: a 301 is returned as it is.]]</p>
 <p>[[Que una web esté caída no es un error de la API: recibes un 200 con nota baja.||A site being down is not an API error: you get a 200 with a low score.]]</p>
+<p>[[Los mensajes llegan en inglés. Para recibirlos en español, envía la cabecera <code>Accept-Language: es</code>.||Messages come in English. To get them in Spanish, send the header <code>Accept-Language: es</code>.]]</p>
 <p>[[Llámala desde tu servidor. Los navegadores bloquean las peticiones hechas desde otras webs.||Call it from your server. Browsers block requests made from other websites.]]</p>
 </div>
 <dl class="fields codes">
@@ -192,7 +184,7 @@ footer span{margin-right:auto;color:var(--soft)}
 </dl>
 </div></section>
 </main>
-<footer class="w"><span>[[¿Dudas?||Questions?]] <a href="mailto:@@EMAIL@@">@@EMAIL@@</a></span><a href="/openapi.json">OpenAPI</a><a href="/agent-registration.json">[[Archivo de registro||Registration file]]</a><a href="/health">[[Estado||Status]]</a></footer>
+@@FOOTER@@
 <script>
 const $ = id => document.getElementById(id);
 const base = @@BASEURL@@, example = @@EXAMPLE@@, broken = @@BROKEN@@;
@@ -218,7 +210,7 @@ function show(target, data) {
   }));
 }
 
-const rules = [ [40, "#34568c"], [30, "#4579b4"], [20, "#4c97b3"], [10, "#55a597"] ];
+const rules = [ [40, "var(--c1)"], [30, "var(--c2)"], [20, "var(--c3)"], [10, "var(--c4)"] ];
 for (const [count, color] of rules)
   for (let i = 0; i < count; i++) {
     const line = document.createElement("i");
@@ -274,7 +266,7 @@ $("copy").addEventListener("click", async () => {
 const offline = "[[No hay conexión con AgentCheck||Can't reach AgentCheck]]";
 async function post(path, body) {
   const start = performance.now();
-  const res = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body});
+  const res = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "Accept-Language": document.documentElement.lang}, body});
   return {ok: res.ok, status: res.status, data: await res.json().catch(() => ({})), ms: Math.round(performance.now() - start)};
 }
 $("form").addEventListener("submit", async event => {
@@ -349,14 +341,13 @@ def render(settings: Settings, logo: str, english: bool = False) -> str:
         f"[[Hasta {limit} peticiones por minuto desde la misma conexión.||Up to {limit} requests per minute from the same connection.]]"
         if limit else "[[Sin límite de peticiones por minuto.||No limit on requests per minute.]]"
     )
-    other, label = ("es", "ES, versión en español") if english else ("en", "EN, English version")
-    page = TEMPLATE.replace("@@PRICE@@", html.escape(price)).replace("@@PAID@@", paid).replace("@@RATE@@", rate)
-    page = re.sub(r"\[\[(.*?)\|\|(.*?)\]\]", lambda m: m[2 if english else 1], page)
-    for key, value in {
-        "BASE": BASE_CSS, "LOGO": logo, "EMAIL": EMAIL, "URL": html.escape(settings.public_url),
-        "LANG": "en" if english else "es", "BASEURL": _js(settings.public_url),
-        "EXAMPLE": _js(EXAMPLE), "BROKEN": _js({**BROKEN, "name": "My agent"} if english else BROKEN),
-        "SWITCH": f'<a href="/docs?lang={other}" hreflang="{other}" lang="{other}" aria-label="{label}">{other.upper()}</a>',
-    }.items():
-        page = page.replace(f"@@{key}@@", value)
-    return page
+    title, about = (
+        ("AgentCheck API: documentation", "Inspect agents and APIs from your code: one request gets you a score from 0 to 100.") if english
+        else ("API de AgentCheck: documentación", "Inspecciona agentes y APIs desde tu código: una petición y recibes una nota de 0 a 100.")
+    )
+    template = TEMPLATE.replace("@@PRICE@@", html.escape(price)).replace("@@PAID@@", paid).replace("@@RATE@@", rate)
+    return fill(template, english, {
+        **common(settings, logo, english, "/docs", title, about),
+        "BASEURL": _js(settings.public_url), "EXAMPLE": _js(EXAMPLE),
+        "BROKEN": _js({**BROKEN, "name": "My agent"} if english else BROKEN),
+    })
