@@ -15,7 +15,14 @@ from .config import Settings
 EMAIL = "hola.agentcheck@gmail.com"
 X_USER = "HiTzBat"
 GITHUB = "https://github.com/53F1/agentcheck"
-PAGES = ("/", "/docs", "/privacy")
+PAGES = ("/", "/docs", "/privacy", "/support")
+# Wallet pública para donaciones en Base. Si cambia, hay que generar otro QR: cada número es una fila de cuadros.
+WALLET = "0xbda92857Dd946BC16FCAB9fB55e9f507081Fb160"
+WALLET_QR = (
+    "1fcc457f 10492d41 1751645d 175c5c5d 1750095d 1057e541 1fd5557f 172200 17c7f87c d95055b edcb8d0 a0d17"
+    "3b 6eeb086 a2b4573 5ed2c18 29c67b2 1c77bd9f 1bb84275 1448f128 132830f2 12edbdfe 124311 1fc12356 1057"
+    "1113 175c29ff 17529727 175fb092 104e20b2 1fd61efc"
+)
 
 BASE_CSS = """:root{--bg:#e8eef5;--paper:#fff;--ink:#2b3a52;--soft:#56657c;--line:#cbd7e5;--blue:#3f649c;
 --btn:#3f649c;--btn2:#34548a;--btn3:#6f87ac;--band:#f8fafc;--band2:#dbe5f0;--out:#fbfcfe;--hover:#dce7f4;
@@ -70,8 +77,8 @@ footer .end{border-top:1px solid var(--line);margin-top:2.25rem;padding-top:1.25
 footer .cols>:first-child,footer .cols>:last-child{grid-column:1/-1}footer p{max-width:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}"""
 
-# El tema se elige antes de pintar, para que de noche no haya un fogonazo blanco.
-HEAD = """<meta name="theme-color" content="#e8eef5">
+# De noche salvo que se elija el día. Se decide antes de pintar, para que no haya un fogonazo blanco.
+HEAD = """<meta name="theme-color" content="#172130">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="canonical" href="@@URL@@@@PATH@@?lang=@@LANG@@">
@@ -89,7 +96,7 @@ HEAD = """<meta name="theme-color" content="#e8eef5">
 (() => {
   let theme = "";
   try { theme = localStorage.getItem("theme"); } catch {}
-  if (theme !== "dark" && theme !== "light") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (theme !== "light") theme = "dark";
   document.documentElement.dataset.theme = theme;
   document.querySelector("meta[name=theme-color]").content = theme === "dark" ? "#172130" : "#e8eef5";
 })();
@@ -107,7 +114,7 @@ HEADER = """<a class="skip" href="#main">[[Ir al contenido||Skip to content]]</a
 FOOTER = """<footer><div class="w">
 <div class="cols">
 <div><b>AgentCheck</b><p>[[Inspección de agentes y APIs: qué funciona, qué falla y qué nota saca.||Inspection for agents and APIs: what works, what fails and how it scores.]]</p></div>
-<div><b>[[La web||Site]]</b><ul><li><a href="/?lang=@@LANG@@">[[Inspeccionar||Inspect]]</a></li><li><a href="@@HOME@@#datos">[[Datos||Data]]</a></li><li><a href="@@HOME@@#preguntas">[[Preguntas||FAQ]]</a></li><li><a href="/privacy?lang=@@LANG@@">[[Privacidad||Privacy]]</a></li></ul></div>
+<div><b>[[La web||Site]]</b><ul><li><a href="/?lang=@@LANG@@">[[Inspeccionar||Inspect]]</a></li><li><a href="@@HOME@@#datos">[[Datos||Data]]</a></li><li><a href="@@HOME@@#preguntas">[[Preguntas||FAQ]]</a></li><li><a href="/privacy?lang=@@LANG@@">[[Privacidad||Privacy]]</a></li><li><a href="/support?lang=@@LANG@@">[[Apoya el proyecto||Support the project]]</a></li></ul></div>
 <div><b>[[Desarrolladores||Developers]]</b><ul><li><a href="/docs?lang=@@LANG@@">[[Documentación||Documentation]]</a></li><li><a href="/openapi.json">OpenAPI</a></li><li><a href="/agent-registration.json">[[Archivo de registro||Registration file]]</a></li><li><a href="@@GITHUB@@">GitHub</a></li></ul></div>
 <div><b>[[Contacto||Contact]]</b><ul><li><a href="mailto:@@EMAIL@@">@@EMAIL@@</a></li><li><a href="https://x.com/@@X_USER@@" rel="me noopener">@@@X_USER@@ [[en||on]] X</a></li></ul></div>
 </div>
@@ -127,12 +134,6 @@ FOOTER = """<footer><div class="w">
     const theme = root.dataset.theme === "dark" ? "light" : "dark";
     try { localStorage.setItem("theme", theme); } catch {}
     paint(theme);
-  });
-  // Sin una elección guardada, sigue al sistema.
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", event => {
-    let saved = null;
-    try { saved = localStorage.getItem("theme"); } catch {}
-    if (!saved) paint(event.matches ? "dark" : "light");
   });
   const open = yes => { links.classList.toggle("open", yes); menu.setAttribute("aria-expanded", yes); };
   menu.addEventListener("click", () => open(!links.classList.contains("open")));
@@ -162,6 +163,13 @@ main p{color:var(--soft);max-width:40rem;margin-top:.8rem}
 .squares i{width:2.2rem;height:2.2rem;background:var(--cell)}
 .squares i:nth-child(4){background:var(--lost)}
 .go{display:inline-block;margin:2rem 1.5rem 0 0}
+.give{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:1.5rem 2.5rem;align-items:center;margin-top:2.25rem;max-width:46rem}
+.give svg{display:block;width:100%;background:#fff;border:1px solid var(--line);border-radius:.6rem}
+.give code{display:block;font:1.0625rem/1.5 var(--mono);overflow-wrap:anywhere}
+.give button{margin-top:1rem;border:0;border-radius:.4rem;background:var(--btn);color:#fff;padding:.6rem 1.25rem}
+.give button:hover{background:var(--btn2)}
+main .warn{border-left:3px solid var(--lost);padding-left:1rem;margin-top:2.25rem;color:var(--ink)}
+@media(max-width:40rem){.give{grid-template-columns:minmax(0,1fr)}.give svg{width:13rem}}
 </style>
 </head>
 <body>
@@ -186,6 +194,26 @@ PRIVACY = """<h1>[[Privacidad||Privacy]]</h1>
 <p>[[AgentCheck no pone cookies, ni publicidad, ni herramientas para seguirte. Si eliges el modo día o noche, la elección se guarda solo en tu navegador.||AgentCheck sets no cookies, shows no ads and uses no tracking tools. If you choose light or dark mode, that choice is saved only in your browser.]]</p>
 <h2>[[Si me escribes||If you write to me]]</h2>
 <p>[[Uso tu correo para contestarte, y queda en mi buzón de Gmail. Si quieres que lo borre, pídemelo en <a href="mailto:@@EMAIL@@">@@EMAIL@@</a>.||I use your email address to reply, and the message stays in my Gmail inbox. If you want it deleted, ask me at <a href="mailto:@@EMAIL@@">@@EMAIL@@</a>.]]</p>"""
+
+SUPPORT = """<h1>[[Apoya el proyecto||Support the project]]</h1>
+<p>[[AgentCheck es gratis. Si te ha servido, puedes ayudar a mantenerlo con la cantidad que quieras, en ETH o USDC.||AgentCheck is free. If it helped you, you can help keep it running with any amount, in ETH or USDC.]]</p>
+<div class="give">
+@@QR@@
+<div><h2 style="margin:0 0 .6rem">[[Dirección en la red Base||Address on the Base network]]</h2>
+<code id="wallet">@@WALLET@@</code>
+<button type="button" id="copy">[[Copiar la dirección||Copy address]]</button></div>
+</div>
+<p class="warn">[[Envía solo ETH o USDC, y por la red <b>Base</b>. Lo que llegue por otra red o en otra moneda se puede perder.||Send only ETH or USDC, and only on the <b>Base</b> network. Anything sent on another network or in another currency may be lost.]]</p>
+<p>[[Antes de enviar, comprueba que la dirección de tu wallet es igual a la de esta página. Los envíos no se pueden deshacer.||Before sending, check that the address in your wallet matches the one on this page. Transfers can't be undone.]]</p>
+<p>[[Es una donación: no compra nada ni cambia la nota de nadie. Los envíos quedan a la vista de todos en la cadena.||This is a donation: it doesn't buy anything or change anyone's score. Transfers are visible to everyone on the chain.]] <a href="https://basescan.org/address/@@WALLET@@">[[Ver la dirección en BaseScan||See the address on BaseScan]]</a>.</p>
+<script>
+document.getElementById("copy").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  try { await navigator.clipboard.writeText(document.getElementById("wallet").textContent); button.textContent = "[[Copiada||Copied]]"; }
+  catch { button.textContent = "[[No se ha podido copiar||Couldn't copy]]"; }
+  setTimeout(() => button.textContent = "[[Copiar la dirección||Copy address]]", 1800);
+});
+</script>"""
 
 MISSING = """<div class="squares" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <h1>[[Esta página no lleva a ningún sitio||This page leads nowhere]]</h1>
@@ -221,6 +249,23 @@ def privacy(settings: Settings, logo: str, english: bool = False) -> str:
     )
     values = common(settings, logo, english, "/privacy", title, about)
     return fill(SIMPLE.replace("@@BODY@@", PRIVACY), english, values)
+
+
+def _qr() -> str:
+    rows = [int(row, 16) for row in WALLET_QR.split()]
+    side = len(rows)
+    path = "".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(rows) for x in range(side) if row >> (side - 1 - x) & 1)
+    return (f'<svg viewBox="-4 -4 {side + 8} {side + 8}" role="img" aria-label="QR: {WALLET}" shape-rendering="crispEdges">'
+            f'<path fill="#000" d="{path}"/></svg>')
+
+
+def support(settings: Settings, logo: str, english: bool = False) -> str:
+    title, about = (
+        ("Support AgentCheck", "Help keep AgentCheck free with a donation in ETH or USDC on the Base network.") if english
+        else ("Apoya AgentCheck", "Ayuda a que AgentCheck siga siendo gratis con una donación en ETH o USDC por la red Base.")
+    )
+    values = common(settings, logo, english, "/support", title, about)
+    return fill(SIMPLE.replace("@@BODY@@", SUPPORT), english, {"QR": _qr(), "WALLET": WALLET, **values})
 
 
 def missing(settings: Settings, logo: str, english: bool = False) -> str:

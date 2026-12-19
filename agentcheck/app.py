@@ -63,7 +63,8 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     pages = {
         path: {"es": render(settings, LOGO), "en": render(settings, LOGO, english=True)}
         for path, render in (
-            ("/", page.render), ("/docs", docs.render), ("/privacy", layout.privacy), ("404", layout.missing),
+            ("/", page.render), ("/docs", docs.render), ("/privacy", layout.privacy),
+            ("/support", layout.support), ("404", layout.missing),
         )
     }
 
@@ -98,6 +99,7 @@ def create_app(settings: Settings | None = None, facilitator: Any = None) -> Fas
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/docs", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
+    @app.get("/support", response_class=HTMLResponse, include_in_schema=False)
     def html_page(request: Request, lang: str = "") -> HTMLResponse:
         return show(request, request.scope["route"].path, lang)
 
